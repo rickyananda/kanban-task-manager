@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>看板任务管理 | Kanban Task Manager</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0d1117;--card:rgba(255,255,255,0.04);--card-hover:rgba(255,255,255,0.08);--border:rgba(255,255,255,0.08);--accent:#8b5cf6;--accent2:#a78bfa;--blue:#3b82f6;--green:#10b981;--orange:#f59e0b;--red:#ef4444;--pink:#ec4899;--text:#e2e8f0;--dim:#64748b}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 20% 0%,rgba(139,92,246,0.08),transparent 50%),radial-gradient(ellipse at 80% 100%,rgba(59,130,246,0.06),transparent 50%);z-index:0}
+.app{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;background:var(--card);border:1px solid var(--border);border-radius:14px;backdrop-filter:blur(12px);margin-bottom:16px}
+header h1{font-size:1.2rem;display:flex;align-items:center;gap:8px}
+.header-actions{display:flex;gap:8px}
+.btn{padding:8px 16px;border:none;border-radius:8px;cursor:pointer;font-size:.82rem;font-weight:600;transition:.2s}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{background:var(--accent2);transform:translateY(-1px)}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--text)}.btn-ghost:hover{border-color:var(--accent)}
+.filter-bar{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center}
+.filter-chip{padding:4px 12px;border:1px solid var(--border);border-radius:16px;font-size:.75rem;cursor:pointer;transition:.2s;background:transparent;color:var(--text)}
+.filter-chip.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.filter-chip:hover{border-color:var(--accent)}
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;min-height:70vh}
+.column{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;backdrop-filter:blur(12px);display:flex;flex-direction:column}
+.column-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.col-title{font-size:.9rem;font-weight:700;display:flex;align-items:center;gap:8px}
+.col-count{width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700}
+.col-todo .col-count{background:rgba(59,130,246,0.2);color:var(--blue)}
+.col-prog .col-count{background:rgba(245,158,11,0.2);color:var(--orange)}
+.col-done .col-count{background:rgba(16,185,129,0.2);color:var(--green)}
+.cards{flex:1;display:flex;flex-direction:column;gap:8px;min-height:100px;overflow-y:auto;padding:4px}
+.cards.drag-over{background:rgba(139,92,246,0.05);border-radius:10px}
+.card{padding:12px;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:10px;cursor:grab;transition:.2s;position:relative}
+.card:hover{background:var(--card-hover);border-color:rgba(139,92,246,0.3);transform:translateY(-1px)}
+.card.dragging{opacity:0.5;transform:rotate(2deg)}
+.card-title{font-size:.85rem;font-weight:600;margin-bottom:6px}
+.card-desc{font-size:.75rem;color:var(--dim);line-height:1.4;margin-bottom:8px}
+.card-footer{display:flex;justify-content:space-between;align-items:center}
+.card-tags{display:flex;gap:4px;flex-wrap:wrap}
+.tag{padding:2px 8px;border-radius:6px;font-size:.65rem;font-weight:600}
+.tag-feature{background:rgba(139,92,246,0.2);color:var(--accent2)}
+.tag-bug{background:rgba(239,68,68,0.2);color:var(--red)}
+.tag-design{background:rgba(236,72,153,0.2);color:var(--pink)}
+.tag-dev{background:rgba(59,130,246,0.2);color:var(--blue)}
+.tag-urgent{background:rgba(245,158,11,0.2);color:var(--orange)}
+.card-assign{width:24px;height:24px;border-radius:50%;font-size:.6rem;display:flex;align-items:center;justify-content:center;font-weight:700}
+.card-date{font-size:.65rem;color:var(--dim)}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);z-index:100;display:none;align-items:center;justify-content:center}
+.modal-overlay.show{display:flex}
+.modal{background:#161b22;border:1px solid var(--border);border-radius:16px;padding:24px;width:440px;max-width:90vw}
+.modal h2{font-size:1.1rem;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-size:.8rem;color:var(--dim);margin-bottom:6px}
+.form-group input,.form-group textarea,.form-group select{width:100%;padding:8px 12px;background:rgba(255,255,255,0.05);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:.85rem;outline:none;font-family:inherit}
+.form-group textarea{resize:vertical;min-height:60px}
+.form-group input:focus,.form-group textarea:focus{border-color:var(--accent)}
+.tag-select{display:flex;gap:6px;flex-wrap:wrap}
+.tag-option{padding:4px 10px;border:1px solid var(--border);border-radius:8px;font-size:.75rem;cursor:pointer;transition:.2s}
+.tag-option.selected{border-color:var(--accent);background:rgba(139,92,246,0.15)}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.add-card-btn{padding:8px;border:1px dashed var(--border);border-radius:10px;background:transparent;color:var(--dim);cursor:pointer;font-size:.8rem;width:100%;transition:.2s}
+.add-card-btn:hover{border-color:var(--accent);color:var(--accent)}
+@media(max-width:768px){.board{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>📋 看板任务管理 | Kanban Board</h1>
+    <div class="header-actions">
+      <button class="btn btn-ghost" onclick="clearDone()">🗑️ 清除已完成</button>
+      <button class="btn btn-primary" onclick="openModal()">＋ 新建任务 New Task</button>
+    </div>
+  </header>
+  <div class="filter-bar">
+    <span style="font-size:.8rem;color:var(--dim)">筛选 Filter:</span>
+    <span class="filter-chip active" onclick="filterCards('all',this)">全部 All</span>
+    <span class="filter-chip" onclick="filterCards('feature',this)">✨ 功能 Feature</span>
+    <span class="filter-chip" onclick="filterCards('bug',this)">🐛 缺陷 Bug</span>
+    <span class="filter-chip" onclick="filterCards('design',this)">🎨 设计 Design</span>
+    <span class="filter-chip" onclick="filterCards('dev',this)">⚙️ 开发 Dev</span>
+    <span class="filter-chip" onclick="filterCards('urgent',this)">🔥 紧急 Urgent</span>
+  </div>
+  <div class="board" id="board"></div>
+</div>
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h2>📝 新建任务 | New Task</h2>
+    <div class="form-group"><label>标题 Title</label><input id="taskTitle" placeholder="任务标题..."></div>
+    <div class="form-group"><label>描述 Description</label><textarea id="taskDesc" placeholder="任务描述..."></textarea></div>
+    <div class="form-group"><label>状态 Status</label><select id="taskStatus"><option value="todo">待办 Todo</option><option value="progress">进行中 In Progress</option><option value="done">已完成 Done</option></select></div>
+    <div class="form-group"><label>标签 Tags</label><div class="tag-select" id="tagSelect"></div></div>
+    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">取消 Cancel</button><button class="btn btn-primary" onclick="addTask()">添加 Add</button></div>
+  </div>
+</div>
+<script>
+const tagDefs={feature:{label:'✨ 功能',class:'tag-feature'},bug:{label:'🐛 缺陷',class:'tag-bug'},design:{label:'🎨 设计',class:'tag-design'},dev:{label:'⚙️ 开发',class:'tag-dev'},urgent:{label:'🔥 紧急',class:'tag-urgent'}};
+const avatarColors=['#8b5cf6','#3b82f6','#10b981','#f59e0b','#ec4899','#06b6d4'];
+const initials=['A','B','C','D','E','F','G','H'];
+let tasks=[
+  {id:1,title:'设计用户登录页面',desc:'完成登录/注册页面的UI设计，包含响应式布局',status:'todo',tags:['design'],assign:0,date:'05/20'},
+  {id:2,title:'修复购物车计算错误',desc:'商品数量变化时总价未正确更新',status:'todo',tags:['bug','urgent'],assign:1,date:'05/19'},
+  {id:3,title:'实现API接口文档',desc:'使用Swagger编写REST API文档',status:'todo',tags:['dev'],assign:2,date:'05/22'},
+  {id:4,title:'开发用户仪表盘',desc:'创建数据可视化仪表盘组件',status:'progress',tags:['feature','dev'],assign:3,date:'05/18'},
+  {id:5,title:'优化数据库查询',desc:'分析慢查询日志并优化索引',status:'progress',tags:['dev'],assign:4,date:'05/17'},
+  {id:6,title:'编写单元测试',desc:'为核心模块编写测试用例，覆盖率目标80%',status:'progress',tags:['dev','feature'],assign:5,date:'05/16'},
+  {id:7,title:'部署CI/CD流程',desc:'配置GitHub Actions自动部署',status:'done',tags:['dev'],assign:6,date:'05/15'},
+  {id:8,title:'完成品牌视觉设计',desc:'Logo、色彩方案和字体规范',status:'done',tags:['design'],assign:7,date:'05/14'},
+  {id:9,title:'实现消息通知系统',desc:'支持站内通知和邮件通知',status:'done',tags:['feature'],assign:0,date:'05/13'}
+];
+let nextId=10,selectedTags=new Set(),currentFilter='all';
+let draggedId=null;
+function render(){
+  const cols={todo:{title:'待办 Todo',cls:'col-todo',icon:'📋'},progress:{title:'进行中 In Progress',cls:'col-prog',icon:'⚡'},done:{title:'已完成 Done',cls:'col-done',icon:'✅'}};
+  document.getElementById('board').innerHTML=Object.entries(cols).map(([key,col])=>{
+    const filtered=tasks.filter(t=>t.status===key&&(currentFilter==='all'||t.tags.includes(currentFilter)));
+    return `<div class="column ${col.cls}">
+      <div class="column-header"><div class="col-title">${col.icon} ${col.title}</div><span class="col-count">${filtered.length}</span></div>
+      <div class="cards" data-status="${key}" ondragover="onDragOver(event)" ondrop="onDrop(event,'${key}')" ondragleave="onDragLeave(event)">
+        ${filtered.map(t=>renderCard(t)).join('')}
+        <button class="add-card-btn" onclick="openModal('${key}')">＋ 添加任务</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+function renderCard(t){
+  const color=avatarColors[t.assign%avatarColors.length];
+  return `<div class="card" draggable="true" data-id="${t.id}" ondragstart="onDragStart(event,${t.id})" ondragend="onDragEnd(event)">
+    <div class="card-title">${t.title}</div>
+    <div class="card-desc">${t.desc}</div>
+    <div class="card-footer">
+      <div class="card-tags">${t.tags.map(tg=>`<span class="tag ${tagDefs[tg]?.class||''}">${tagDefs[tg]?.label||tg}</span>`).join('')}</div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <span class="card-date">${t.date}</span>
+        <div class="card-assign" style="background:${color}">${initials[t.assign%initials.length]}</div>
+      </div>
+    </div>
+  </div>`;
+}
+function onDragStart(e,id){draggedId=id;e.target.classList.add('dragging');e.dataTransfer.effectAllowed='move'}
+function onDragEnd(e){e.target.classList.remove('dragging');draggedId=null}
+function onDragOver(e){e.preventDefault();e.currentTarget.classList.add('drag-over')}
+function onDragLeave(e){e.currentTarget.classList.remove('drag-over')}
+function onDrop(e,status){
+  e.preventDefault();e.currentTarget.classList.remove('drag-over');
+  if(draggedId!==null){const t=tasks.find(x=>x.id===draggedId);if(t)t.status=status;render()}
+}
+function openModal(status){
+  document.getElementById('modal').classList.add('show');
+  if(status)document.getElementById('taskStatus').value=status;
+  renderTagSelect();
+}
+function closeModal(){document.getElementById('modal').classList.remove('show');document.getElementById('taskTitle').value='';document.getElementById('taskDesc').value='';selectedTags.clear()}
+function renderTagSelect(){
+  document.getElementById('tagSelect').innerHTML=Object.entries(tagDefs).map(([k,v])=>
+    `<span class="tag-option ${selectedTags.has(k)?'selected':''}" onclick="toggleTag('${k}',this)">${v.label}</span>`
+  ).join('');
+}
+function toggleTag(k,el){selectedTags.has(k)?selectedTags.delete(k):selectedTags.add(k);el.classList.toggle('selected')}
+function addTask(){
+  const title=document.getElementById('taskTitle').value.trim();
+  if(!title)return alert('请输入标题 | Please enter a title');
+  tasks.push({id:nextId++,title,desc:document.getElementById('taskDesc').value.trim(),status:document.getElementById('taskStatus').value,tags:[...selectedTags],assign:Math.floor(Math.random()*8),date:new Date().toLocaleDateString('zh-CN',{month:'2-digit',day:'2-digit'})});
+  closeModal();render();
+}
+function filterCards(tag,el){currentFilter=tag;document.querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));el.classList.add('active');render()}
+function clearDone(){tasks=tasks.filter(t=>t.status!=='done');render()}
+render();
+</script>
+</body>
+</html>
